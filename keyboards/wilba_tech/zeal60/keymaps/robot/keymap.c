@@ -50,6 +50,17 @@ uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_
     return FLOW_TAP_TERM;
 }
 
+bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if (keycode == LGUI_T(KC_ESC) && record->tap.count && record->event.pressed) {
+        uint8_t mods = get_mods();
+        if ((mods & MOD_MASK_SHIFT) && !(mods & ~MOD_MASK_SHIFT)) {
+            tap_code(KC_GRV);
+            return false;
+        }
+    }
+    return true;
+}
+
 uint8_t ripple_hue = 230;
 uint8_t ripple_sat = 190;
 
