@@ -1,0 +1,81 @@
+{
+  "nodes": {
+    "lufa": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1661479795,
+        "narHash": "sha256-BCaLSOn9ksj0+gYNdiTkZqrgKbGEbWNxnxrh3TOpsOY=",
+        "owner": "qmk",
+        "repo": "lufa",
+        "rev": "549b97320d515bfca2f95c145a67bd13be968faa",
+        "type": "github"
+      },
+      "original": {
+        "owner": "qmk",
+        "repo": "lufa",
+        "rev": "549b97320d515bfca2f95c145a67bd13be968faa",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1797719385,
+        "narHash": "sha256-UgwRsfGoNoMjKFOyAY/xWPsF2XcxUUAt54h///W4ceU=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "278fc0985ac9e8660f513971a9192699f0b63dd1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "278fc0985ac9e8660f513971a9192699f0b63dd1",
+        "type": "github"
+      }
+    },
+    "printf": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1656536398,
+        "narHash": "sha256-RgeQ1Hg1j9DF4C2N/0Qh6iGAFg8vAY1NdbxFMCcMoGQ=",
+        "owner": "qmk",
+        "repo": "printf",
+        "rev": "c2e3b4e10d281e7f0f694d3ecbd9f320977288cc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "qmk",
+        "repo": "printf",
+        "rev": "c2e3b4e10d281e7f0f694d3ecbd9f320977288cc",
+        "type": "github"
+      }
+    },
+    "qmk": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797482255,
+        "narHash": "sha256-5Lu3LFH1kJsABg5WV08CKBWnzZI6+09wAT+143buoO4=",
+        "owner": "qmk",
+        "repo": "qmk_firmware",
+        "rev": "8c04f471f6ddb0aefb06230c090d297ef00cfdda",
+        "type": "github"
+      },
+      "original": {
+        "owner": "qmk",
+        "ref": "0.35.2",
+        "repo": "qmk_firmware",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "lufa": "lufa",
+        "nixpkgs": "nixpkgs",
+        "printf": "printf",
+        "qmk": "qmk"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

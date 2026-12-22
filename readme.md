@@ -1,3 +1,18 @@
+Zeal60
+======
+
+`keyboards/wilba_tech/zeal60` is a QMK keymap for the ZealPC Zeal60. QMK and the compiler are pinned in `flake.lock`.
+
+```
+nix build
+```
+
+The firmware is `result/zeal60.hex`. `via-backup-2026-12-22.json` is the layout read off the board before the first flash.
+
+VIA edits live on the board only; copy them into `keymap.c` to keep them. Flashing a build from a different day resets the board to `keymap.c`. Two builds from the same day do not.
+
+The rest of this repo is the older Let's Split firmware.
+
 Keeb
 ======
 
