@@ -9,6 +9,12 @@ nix build
 
 The firmware is `result/zeal60.hex`. `via-backup-2026-12-22.json` is the layout read off the board before the first flash.
 
+Hold A or ; and press Z for lights on/off, X for the next effect, C and V for dimmer and brighter.
+
+VIA's own Zeal60 definition is for the old lighting. Load `keyboards/wilba_tech/zeal60/via.json` in VIA's Design tab for the lighting controls.
+
+`nix run .#color-sync` copies the Caelestia colors to the board. `nixosModules.default` runs it at login and lets the logged-in user reach the board without sudo.
+
 VIA edits live on the board only; copy them into `keymap.c` to keep them. Flashing a build from a different day resets the board to `keymap.c`. Two builds from the same day do not.
 
 The rest of this repo is the older Let's Split firmware.

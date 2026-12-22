@@ -23,7 +23,8 @@
           rm -rf lib/lufa lib/printf
           cp -r ${lufa} lib/lufa
           cp -r ${printf} lib/printf
-          cp -r --no-preserve=mode ${self}/keyboards/wilba_tech/zeal60/keymaps/robot keyboards/wilba_tech/zeal60/keymaps/robot
+          rm -r keyboards/wilba_tech/zeal60
+          cp -r --no-preserve=mode ${self}/keyboards/wilba_tech/zeal60 keyboards/wilba_tech/zeal60
           patchShebangs util
           substituteInPlace lib/python/qmk/cli/generate/version_h.py \
             --replace-fail 'strftime(TIME_FMT)' '"${buildDate}"'
@@ -37,6 +38,26 @@
           install -Dm644 .build/wilba_tech_zeal60_robot.elf $out/zeal60.elf
         '';
         dontFixup = true;
+      };
+
+      packages.x86_64-linux.color-sync = pkgs.writeShellScriptBin "zeal60-color-sync" ''
+        exec ${pkgs.python3}/bin/python3 ${./color-sync/color_sync.py}
+      '';
+
+      nixosModules.default = {
+        services.udev.packages = [
+          (pkgs.writeTextDir "lib/udev/rules.d/70-zeal60.rules" ''
+            SUBSYSTEM=="hidraw", ATTRS{idVendor}=="5a45", ATTRS{idProduct}=="0060", TAG+="uaccess"
+          '')
+        ];
+        systemd.user.services.zeal60-color-sync = {
+          wantedBy = [ "graphical-session.target" ];
+          partOf = [ "graphical-session.target" ];
+          serviceConfig = {
+            ExecStart = "${self.packages.x86_64-linux.color-sync}/bin/zeal60-color-sync";
+            Restart = "on-failure";
+          };
+        };
       };
 
       devShells.x86_64-linux.default = pkgs.mkShell { packages = [ pkgs.qmk ]; };

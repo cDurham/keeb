@@ -12,7 +12,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         _______, KC_F1,   KC_F2,   KC_F3,   KC_F4,   KC_F5,   KC_F6,   KC_F7,   KC_F8,   KC_F9,   KC_F10,  KC_F11,  KC_F12,  KC_INS,  KC_DEL,
         _______, _______, KC_HOME, KC_UP,   KC_END,  _______, _______, _______, KC_PSCR, KC_SLCT, KC_BRK,  KC_UP,   _______, _______,
         _______, _______, KC_LEFT, KC_DOWN, KC_RGHT, KC_BSPC, KC_LEFT, KC_DOWN, KC_UP,   KC_RGHT, KC_PGUP, KC_LEFT, KC_RGHT,
-        _______, _______, _______, _______, _______, KC_MPLY, KC_VOLD, KC_VOLU, KC_END,  KC_PGDN, KC_DOWN, _______, _______,
+        _______, RM_TOGG, RM_NEXT, RM_VALD, RM_VALU, KC_MPLY, KC_VOLD, KC_VOLU, KC_END,  KC_PGDN, KC_DOWN, _______, _______,
         TG(2),   NK_TOGG, _______, _______, _______, _______, _______, _______
     ),
     [2] = LAYOUT_60_ansi_split_bs_rshift(
@@ -48,4 +48,19 @@ uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_
         return prev_keycode == KC_SPC ? 0 : SHIFT_FLOW_TAP_TERM;
     }
     return FLOW_TAP_TERM;
+}
+
+uint8_t ripple_hue = 230;
+uint8_t ripple_sat = 190;
+
+void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
+    if (data[0] == id_custom_set_value && data[1] == id_custom_channel && data[2] == 1) {
+        ripple_hue = data[3];
+        ripple_sat = data[4];
+    } else if (data[0] == id_custom_get_value && data[1] == id_custom_channel && data[2] == 1) {
+        data[3] = ripple_hue;
+        data[4] = ripple_sat;
+    } else if (data[0] != id_custom_save) {
+        data[0] = id_unhandled;
+    }
 }
