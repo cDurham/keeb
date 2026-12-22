@@ -44,6 +44,18 @@
         exec ${pkgs.python3}/bin/python3 ${./color-sync/color_sync.py}
       '';
 
+      packages.x86_64-linux.flash = pkgs.writeShellScriptBin "zeal60-flash" ''
+        exec sudo ${pkgs.writeShellScript "zeal60-flash-root" ''
+          dfu="${pkgs.dfu-programmer}/bin/dfu-programmer atmega32u4"
+          echo "Unplug the keyboard, hold the top-left key and plug it back in."
+          until $dfu get >/dev/null 2>&1; do sleep 1; done
+          $dfu erase --force &&
+            $dfu flash ${self.packages.x86_64-linux.default}/zeal60.hex &&
+            $dfu launch &&
+            echo "Done."
+        ''}
+      '';
+
       nixosModules.default = {
         services.udev.packages = [
           (pkgs.writeTextDir "lib/udev/rules.d/70-zeal60.rules" ''

@@ -7,6 +7,8 @@ Zeal60
 nix build
 ```
 
+`nix run .#flash` builds it, waits for the bootloader and flashes the board.
+
 The firmware is `result/zeal60.hex`. `via-backup-2026-12-22.json` is the layout read off the board before the first flash.
 
 Hold A or ; and press Z for lights on/off, X for the next effect, C and V for dimmer and brighter.
