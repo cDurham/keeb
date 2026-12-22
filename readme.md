@@ -11,6 +11,8 @@ nix build
 
 The firmware is `result/zeal60.hex`. `via-backup-2026-12-22.json` is the layout read off the board before the first flash.
 
+The keys go dark when idle. Holding A or ; lights the keys on that layer: cyan moves the cursor, pink is media, white is lights and mode switches. Game mode is red, and the Caps Word key is white while it is on. This all belongs to the desktop ripple effect.
+
 Hold A or ; and press Z for lights on/off, X for the next effect, C and V for dimmer and brighter.
 
 VIA's own Zeal60 definition is for the old lighting. Load `keyboards/wilba_tech/zeal60/via.json` in VIA's Design tab for the lighting controls.
