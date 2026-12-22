@@ -52,15 +52,24 @@ uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_
 
 uint8_t ripple_hue = 230;
 uint8_t ripple_sat = 190;
+uint8_t clash_hue  = 133;
+uint8_t clash_sat  = 255;
 
 void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
-    if (data[0] == id_custom_set_value && data[1] == id_custom_channel && data[2] == 1) {
-        ripple_hue = data[3];
-        ripple_sat = data[4];
-    } else if (data[0] == id_custom_get_value && data[1] == id_custom_channel && data[2] == 1) {
-        data[3] = ripple_hue;
-        data[4] = ripple_sat;
-    } else if (data[0] != id_custom_save) {
+    if (data[0] == id_custom_save) {
+        return;
+    }
+    if (data[1] != id_custom_channel || data[2] < 1 || data[2] > 2) {
         data[0] = id_unhandled;
+        return;
+    }
+    uint8_t *hue = data[2] == 1 ? &ripple_hue : &clash_hue;
+    uint8_t *sat = data[2] == 1 ? &ripple_sat : &clash_sat;
+    if (data[0] == id_custom_set_value) {
+        *hue = data[3];
+        *sat = data[4];
+    } else {
+        data[3] = *hue;
+        data[4] = *sat;
     }
 }

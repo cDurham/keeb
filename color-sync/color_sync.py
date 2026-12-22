@@ -31,7 +31,8 @@ def packets(scheme):
     colours = scheme["colours"]
     base = hue_sat(colours["primary_paletteKeyColor"])
     ring = hue_sat(colours["tertiary_paletteKeyColor"])
-    for head, color in (((7, 3, 4), base), ((7, 0, 1), ring)):
+    clash = hue_sat(colours["term2"])
+    for head, color in (((7, 3, 4), base), ((7, 0, 1), ring), ((7, 0, 2), clash)):
         yield bytes((0, *head, *color)).ljust(33, b"\0")
 
 

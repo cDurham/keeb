@@ -99,6 +99,15 @@
                 0,
                 1
               ]
+            },
+            {
+              "label": "Collision color",
+              "type": "color",
+              "content": [
+                "id_clash_color",
+                0,
+                2
+              ]
             }
           ]
         }
