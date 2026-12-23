@@ -68,6 +68,38 @@ void housekeeping_task_user(void) {
     }
 }
 
+static uint16_t key_counts[3][MATRIX_ROWS][MATRIX_COLS];
+
+bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if (record->event.pressed && !IS_LAYER_ON(2)) {
+        bool      held  = (IS_QK_MOD_TAP(keycode) || IS_QK_LAYER_TAP(keycode)) && !record->tap.count;
+        uint8_t   table = held ? 2 : read_source_layers_cache(record->event.key) > 0;
+        uint16_t *count = &key_counts[table][record->event.key.row][record->event.key.col];
+        if (*count < UINT16_MAX) {
+            ++*count;
+        }
+    }
+    return true;
+}
+
+// Hourly, one read per chunk, so polling cannot reveal what is being typed.
+static void release_counts(uint8_t *chunk, uint8_t *out) {
+    static uint32_t released;
+    static uint8_t  next = UINT8_MAX;
+    if (*chunk == 0 && timer_elapsed32(released) >= COUNT_RELEASE_MS) {
+        released = timer_read32();
+        next     = 0;
+    }
+    if (*chunk != next || next >= sizeof(key_counts) / 28) {
+        *chunk = UINT8_MAX;
+        return;
+    }
+    uint8_t *from = (uint8_t *)key_counts + next * 28;
+    memcpy(out, from, 28);
+    memset(from, 0, 28);
+    next++;
+}
+
 uint8_t ripple_hue = 230;
 uint8_t ripple_sat = 190;
 uint8_t clash_hue  = 133;
@@ -75,6 +107,10 @@ uint8_t clash_sat  = 255;
 
 void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
     if (data[0] == id_custom_save) {
+        return;
+    }
+    if (data[0] == id_custom_get_value && data[1] == id_custom_channel && data[2] == 3) {
+        release_counts(&data[3], &data[4]);
         return;
     }
     if (data[1] != id_custom_channel || data[2] < 1 || data[2] > 2) {
