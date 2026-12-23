@@ -11,7 +11,7 @@ nix build
 
 The firmware is `result/zeal60.hex`. `via-backup-2026-12-22.json` is the layout read off the board before the first flash.
 
-The keys are dark apart from the ripples. Holding A or ; lights the keys on that layer: cyan moves the cursor, pink is media, white is lights and mode switches. Ripples are red in game mode, and the Caps Word key is white while it is on. This all belongs to the desktop ripple effect.
+The keys are dark apart from the ripples. A held key keeps sending them. Holding A or ; lights the keys on that layer: cyan moves the cursor, pink is media, white is lights and mode switches. Ripples are red in game mode, and the Caps Word key is white while it is on. This all belongs to the desktop ripple effect.
 
 Hold A or ; and press Z for lights on/off, X for the next effect, C and V for dimmer and brighter.
 

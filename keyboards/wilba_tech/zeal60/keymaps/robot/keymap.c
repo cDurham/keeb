@@ -50,6 +50,24 @@ uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_
     return FLOW_TAP_TERM;
 }
 
+void housekeeping_task_user(void) {
+    static uint16_t     beat;
+    static matrix_row_t held[MATRIX_ROWS];
+    if (timer_elapsed(beat) < HOLD_RIPPLE_MS) {
+        return;
+    }
+    beat = timer_read();
+    for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
+        matrix_row_t now = matrix_get_row(row);
+        for (uint8_t col = 0; col < MATRIX_COLS; col++) {
+            if (now & held[row] & ((matrix_row_t)1 << col)) {
+                rgb_matrix_handle_key_event(row, col, true);
+            }
+        }
+        held[row] = now;
+    }
+}
+
 uint8_t ripple_hue = 230;
 uint8_t ripple_sat = 190;
 uint8_t clash_hue  = 133;
