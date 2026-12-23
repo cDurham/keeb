@@ -11,7 +11,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [1] = LAYOUT_60_ansi_split_bs_rshift(
         _______, KC_F1,   KC_F2,   KC_F3,   KC_F4,   KC_F5,   KC_F6,   KC_F7,   KC_F8,   KC_F9,   KC_F10,  KC_F11,  KC_F12,  KC_INS,  KC_DEL,
         _______, _______, KC_HOME, KC_UP,   KC_END,  _______, _______, _______, KC_PSCR, KC_SLCT, KC_BRK,  KC_UP,   _______, _______,
-        _______, _______, KC_LEFT, KC_DOWN, KC_RGHT, KC_BSPC, KC_LEFT, KC_DOWN, KC_UP,   KC_RGHT, KC_PGUP, KC_LEFT, KC_RGHT,
+        _______, _______, KC_LEFT, KC_DOWN, KC_BSPC, _______, _______, KC_DEL,  _______, _______, KC_PGUP, KC_LEFT, KC_RGHT,
         _______, RM_TOGG, RM_NEXT, RM_VALD, RM_VALU, KC_MPLY, KC_VOLD, KC_VOLU, KC_END,  KC_PGDN, KC_DOWN, _______, _______,
         TG(2),   NK_TOGG, _______, _______, _______, _______, _______, _______
     ),
