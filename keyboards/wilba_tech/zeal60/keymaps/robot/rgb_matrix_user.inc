@@ -35,15 +35,6 @@ static uint16_t ripple_level(uint8_t led, uint8_t *clash) {
     return level;
 }
 
-static uint8_t idle_fade(void) {
-    uint32_t idle = last_input_activity_elapsed();
-    if (idle < IDLE_MS) {
-        return 255;
-    }
-    idle = (idle - IDLE_MS) / 4;
-    return idle < 255 ? 255 - idle : 0;
-}
-
 static uint16_t led_keycode(uint8_t led, uint8_t layer) {
     for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
         for (uint8_t col = 0; col < MATRIX_COLS; col++) {
@@ -78,16 +69,11 @@ static bool RIPPLE(effect_params_t *params) {
     uint8_t layer = get_highest_layer(layer_state);
     uint8_t val   = rgb_matrix_config.hsv.v;
     uint8_t lit   = scale8(val, LAYER_BRIGHTNESS);
-    hsv_t   base  = {rgb_matrix_config.hsv.h, rgb_matrix_config.hsv.s, scale8(scale8(val, RIPPLE_BACKGROUND), idle_fade())};
-    if (layer == 2) {
-        base.h = 0;
-        base.s = 255;
-    }
-    rgb_t ring = rgb_matrix_hsv_to_rgb((hsv_t){ripple_hue, ripple_sat, val});
-    rgb_t hit  = rgb_matrix_hsv_to_rgb((hsv_t){clash_hue, clash_sat, val});
+    rgb_t   ring  = rgb_matrix_hsv_to_rgb(layer == 2 ? (hsv_t){0, 255, val} : (hsv_t){ripple_hue, ripple_sat, val});
+    rgb_t   hit   = rgb_matrix_hsv_to_rgb((hsv_t){clash_hue, clash_sat, val});
     for (uint8_t i = led_min; i < led_max; i++) {
         RGB_MATRIX_TEST_LED_FLAGS();
-        hsv_t under = base;
+        hsv_t under = {0, 0, 0};
         if (layer == 1) {
             under = nav_light(led_keycode(i, 1), lit);
         }
