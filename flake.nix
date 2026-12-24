@@ -11,6 +11,7 @@
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
       d = self.lastModifiedDate;
       s = builtins.substring;
+      simavr = import ./bench/simavr.nix { inherit (pkgs) simavr; };
       buildDate = "${s 0 4 d}-${s 4 2 d}-${s 6 2 d}-${s 8 2 d}:${s 10 2 d}:${s 12 2 d}";
     in
     {
@@ -19,6 +20,7 @@
         version = "0.35.2";
         src = qmk;
         nativeBuildInputs = [ pkgs.qmk pkgs.which ];
+        hardeningDisable = [ "all" ];
         postPatch = ''
           rm -rf lib/lufa lib/printf
           cp -r ${lufa} lib/lufa
@@ -39,6 +41,21 @@
         '';
         dontFixup = true;
       };
+
+      packages.x86_64-linux.rig = pkgs.runCommandCC "zeal60-rig" { meta.mainProgram = "zeal60-rig"; } ''
+        mkdir -p $out/bin
+        cc -O2 -I${simavr}/include -I${simavr}/include/simavr ${./bench/rig.c} \
+          -L${simavr}/lib -lsimavr -L${pkgs.libelf}/lib -lelf -Wl,-rpath,${simavr}/lib:${pkgs.libelf}/lib \
+          -o $out/bin/zeal60-rig
+      '';
+
+      checks.x86_64-linux.hot-paths = pkgs.runCommand "zeal60-hot-paths" { } ''
+        for scenario in idle type burst layer creeps conway suspend nack freeze; do
+          echo "== $scenario"
+          ${self.packages.x86_64-linux.rig}/bin/zeal60-rig ${self.packages.x86_64-linux.default}/zeal60.elf $scenario || echo "FAIL $scenario"
+        done | tee $out
+        ! grep -q FAIL $out
+      '';
 
       packages.x86_64-linux.color-sync = pkgs.writeShellScriptBin "zeal60-color-sync" ''
         exec ${pkgs.python3}/bin/python3 ${./color-sync/color_sync.py}

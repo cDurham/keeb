@@ -11,38 +11,75 @@ extern uint8_t ripple_sat;
 extern uint8_t clash_hue;
 extern uint8_t clash_sat;
 
-static uint16_t ripple_level(uint8_t led, uint8_t *clash) {
-    uint16_t level = 0;
-    uint8_t  peak  = 0;
+#    define LIFE_CELLS 63
+
+static uint8_t rings;
+static uint8_t ring_x[LED_HITS_TO_REMEMBER];
+static uint8_t ring_y[LED_HITS_TO_REMEMBER];
+static uint8_t ring_radius[LED_HITS_TO_REMEMBER];
+static uint8_t ring_fade[LED_HITS_TO_REMEMBER];
+
+static void find_rings(void) {
+    rings = 0;
     for (uint8_t j = 0; j < g_last_hit_tracker.count; j++) {
         uint16_t radius = scale16by8(g_last_hit_tracker.tick[j], qadd8(rgb_matrix_config.speed, 1));
         if (radius > 255) {
             continue;
         }
-        int16_t dx  = g_led_config.point[led].x - g_last_hit_tracker.x[j];
-        int16_t dy  = g_led_config.point[led].y - g_last_hit_tracker.y[j];
-        int16_t gap = (int16_t)radius - sqrt16(dx * dx + dy * dy);
-        if (gap < 0) {
-            gap = -gap;
+        uint8_t fade       = 255 - radius;
+        ring_fade[rings]   = scale8(fade, scale8(fade, fade));
+        ring_radius[rings] = radius;
+        ring_x[rings]      = g_last_hit_tracker.x[j];
+        ring_y[rings]      = g_last_hit_tracker.y[j];
+        rings++;
+    }
+}
+
+static uint8_t gap_between(uint8_t a, uint8_t b) {
+    return a > b ? a - b : b - a;
+}
+
+static uint16_t ripple_level(uint8_t led, uint8_t *clash) {
+    uint8_t  x     = g_led_config.point[led].x;
+    uint8_t  y     = g_led_config.point[led].y;
+    uint16_t level = 0;
+    uint8_t  peak  = 0;
+    for (uint8_t j = 0; j < rings; j++) {
+        uint8_t radius = ring_radius[j];
+        uint8_t dx     = gap_between(x, ring_x[j]);
+        uint8_t dy     = gap_between(y, ring_y[j]);
+        uint8_t reach  = qadd8(radius, RIPPLE_WIDTH - 1);
+        if (dx > reach || dy > reach) {
+            continue;
         }
+        uint16_t square = (uint16_t)dx * dx + (uint16_t)dy * dy;
+        if (radius >= RIPPLE_WIDTH && square < (uint16_t)(radius - RIPPLE_WIDTH + 1) * (uint8_t)(radius - RIPPLE_WIDTH + 1)) {
+            continue;
+        }
+        if (reach < 255 && square >= (uint16_t)(reach + 1) * (uint8_t)(reach + 1)) {
+            continue;
+        }
+        uint8_t gap = gap_between(radius, sqrt16(square));
         if (gap < RIPPLE_WIDTH) {
-            uint8_t fade = 255 - radius;
-            fade         = scale8(fade, scale8(fade, fade));
-            fade         = scale8(scale8(255 - gap * (255 / RIPPLE_WIDTH), fade), RIPPLE_STRENGTH);
+            uint8_t fade = scale8(scale8(255 - gap * (255 / RIPPLE_WIDTH), ring_fade[j]), RIPPLE_STRENGTH);
             peak         = MAX(peak, fade);
             level += fade;
         }
     }
-    *clash = peak ? MIN((uint32_t)(level - peak) * 255 / peak, 255) : 0;
+    uint16_t rest = level - peak;
+    *clash        = rest >= peak ? (peak ? 255 : 0) : rest * 255 / peak;
     return level;
 }
 
 static uint16_t led_keycode(uint8_t led, uint8_t layer) {
-    for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
-        for (uint8_t col = 0; col < MATRIX_COLS; col++) {
-            if (g_led_config.matrix_co[row][col] == led) {
-                return keymap_key_to_keycode(layer, (keypos_t){.row = row, .col = col});
-            }
+    static uint8_t row, col;
+    for (uint8_t i = 0; led < LIFE_CELLS && i < MATRIX_ROWS * MATRIX_COLS; i++) {
+        if (g_led_config.matrix_co[row][col] == led) {
+            return keymap_key_to_keycode(layer, (keypos_t){.row = row, .col = col});
+        }
+        if (++col == MATRIX_COLS) {
+            col = 0;
+            row = row == MATRIX_ROWS - 1 ? 0 : row + 1;
         }
     }
     return KC_NO;
@@ -82,18 +119,28 @@ static bool RIPPLE(effect_params_t *params) {
     uint8_t val   = rgb_matrix_config.hsv.v;
     rgb_t   ring  = rgb_matrix_hsv_to_rgb(layer == 2 ? (hsv_t){0, 255, val} : (hsv_t){ripple_hue, ripple_sat, val});
     rgb_t   hit   = rgb_matrix_hsv_to_rgb((hsv_t){clash_hue, clash_sat, val});
+    if (params->iter == 0) {
+        find_rings();
+    }
     for (uint8_t i = led_min; i < led_max; i++) {
         RGB_MATRIX_TEST_LED_FLAGS();
-        rgb_t    rgb = rgb_matrix_hsv_to_rgb(under_light(i, layer));
+        hsv_t    under = under_light(i, layer);
+        rgb_t    rgb   = {0};
         uint8_t  clash;
         uint16_t sum   = ripple_level(i, &clash);
         uint8_t  level = MIN(sum, 255);
+        if (under.v) {
+            rgb = rgb_matrix_hsv_to_rgb(under);
+        }
+        if (!level) {
+            rgb_matrix_set_color(i, rgb.r, rgb.g, rgb.b);
+            continue;
+        }
         rgb_matrix_set_color(i, qadd8(rgb.r, scale8(blend8(ring.r, hit.r, clash), level)), qadd8(rgb.g, scale8(blend8(ring.g, hit.g, clash), level)), qadd8(rgb.b, scale8(blend8(ring.b, hit.b, clash), level)));
     }
     return rgb_matrix_check_finished_leds(led_max);
 }
 
-#    define LIFE_CELLS 63
 #    define SPACE_LED 58
 
 typedef struct {
@@ -108,10 +155,6 @@ typedef struct {
 static cell_t cells[LIFE_CELLS];
 static cell_t next_cells[LIFE_CELLS];
 
-static uint8_t x_gap(uint8_t a, uint8_t b) {
-    return a > b ? a - b : b - a;
-}
-
 static bool keys_touch(uint8_t a, uint8_t b) {
     if (a == SPACE_LED) {
         a = b;
@@ -119,13 +162,13 @@ static bool keys_touch(uint8_t a, uint8_t b) {
     }
     led_point_t p  = g_led_config.point[a];
     led_point_t q  = g_led_config.point[b];
-    uint8_t     dy = x_gap(p.y, q.y);
+    uint8_t     dy = gap_between(p.y, q.y);
     if (dy > 16) {
         return false;
     }
-    uint8_t dx = x_gap(p.x, q.x);
+    uint8_t dx = gap_between(p.x, q.x);
     if (b == SPACE_LED) {
-        dx = MIN(dx, MIN(x_gap(p.x, g_led_config.point[63].x), x_gap(p.x, g_led_config.point[64].x)));
+        dx = MIN(dx, MIN(gap_between(p.x, g_led_config.point[63].x), gap_between(p.x, g_led_config.point[64].x)));
     }
     return dx <= (dy ? 15 : p.y == 64 ? 22 : 30);
 }
@@ -149,7 +192,7 @@ static bool grid_touch(uint8_t a, uint8_t b) {
     uint8_t              ar, al, ah, br, bl, bh;
     grid_spot(a, &ar, &al, &ah);
     grid_spot(b, &br, &bl, &bh);
-    uint8_t dy = x_gap(ar, br);
+    uint8_t dy = gap_between(ar, br);
     if (dy > 1 && dy != 4) {
         return false;
     }
