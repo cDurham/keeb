@@ -24,7 +24,13 @@ VIA's own Zeal60 definition is for the old lighting. Load `keyboards/wilba_tech/
 
 `nix run .#color-sync` copies the Caelestia colors to the board. `nixosModules.default` runs it at login and lets the logged-in user reach the board without sudo.
 
+The same command collects key counts, once an hour, into `~/.local/state/zeal60/key-counts.json`: presses per key (row,column) on layers 0 and 1, and how often each home row key was held as a modifier or layer. Only totals are kept, and game mode is not counted. The board hands counts over at most once an hour, so nothing can poll them to read what is typed. Unplugging the board loses the counts since the last hand-over.
+
 VIA edits live on the board only; copy them into `keymap.c` to keep them. Flashing a build from a different day resets the board to `keymap.c`. Two builds from the same day do not.
+
+`nix flake check` runs the built firmware in a simulator with a fake key matrix, light chips and USB host. It fails if a key press is missed, takes over 9 ms to reach the computer, or goes unread for over 3 ms. It also fails if the lights are still on when the board goes to sleep.
+
+To compare two builds, run each through `nix run .#rig -- FIRMWARE.elf keys 1 - OUT.log` and diff the logs: they hold every report sent for each key and 150 chords. The `type` scenario with a file name in place of `-` saves a cycle profile, which `bench/profile.py` breaks down by function inside `nix develop`.
 
 The rest of this repo is the older Let's Split firmware.
 

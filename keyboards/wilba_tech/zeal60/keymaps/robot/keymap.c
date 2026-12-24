@@ -11,7 +11,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [1] = LAYOUT_60_ansi_split_bs_rshift(
         _______, KC_F1,   KC_F2,   KC_F3,   KC_F4,   KC_F5,   KC_F6,   KC_F7,   KC_F8,   KC_F9,   KC_F10,  KC_F11,  KC_F12,  KC_INS,  KC_DEL,
         _______, _______, KC_HOME, KC_UP,   KC_END,  _______, _______, _______, KC_PSCR, KC_SLCT, KC_BRK,  KC_UP,   _______, _______,
-        _______, _______, KC_LEFT, KC_DOWN, KC_RGHT, KC_BSPC, KC_LEFT, KC_DOWN, KC_UP,   KC_RGHT, KC_PGUP, KC_LEFT, KC_RGHT,
+        _______, _______, KC_LEFT, KC_DOWN, KC_RGHT, KC_BSPC, KC_DEL,  _______, _______, _______, KC_PGUP, KC_LEFT, KC_RGHT,
         _______, RM_TOGG, RM_NEXT, RM_VALD, RM_VALU, KC_MPLY, KC_VOLD, KC_VOLU, KC_END,  KC_PGDN, KC_DOWN, _______, _______,
         TG(2),   NK_TOGG, _______, _______, _______, _______, _______, _______
     ),
@@ -68,6 +68,38 @@ void housekeeping_task_user(void) {
     }
 }
 
+static uint16_t key_counts[3][MATRIX_ROWS][MATRIX_COLS];
+
+bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if (record->event.pressed && !IS_LAYER_ON(2)) {
+        bool      held  = (IS_QK_MOD_TAP(keycode) || IS_QK_LAYER_TAP(keycode)) && !record->tap.count;
+        uint8_t   table = held ? 2 : read_source_layers_cache(record->event.key) > 0;
+        uint16_t *count = &key_counts[table][record->event.key.row][record->event.key.col];
+        if (*count < UINT16_MAX) {
+            ++*count;
+        }
+    }
+    return true;
+}
+
+// Hourly, one read per chunk, so polling cannot reveal what is being typed.
+static void release_counts(uint8_t *chunk, uint8_t *out) {
+    static uint32_t released;
+    static uint8_t  next = UINT8_MAX;
+    if (*chunk == 0 && timer_elapsed32(released) >= COUNT_RELEASE_MS) {
+        released = timer_read32();
+        next     = 0;
+    }
+    if (*chunk != next || next >= sizeof(key_counts) / 28) {
+        *chunk = UINT8_MAX;
+        return;
+    }
+    uint8_t *from = (uint8_t *)key_counts + next * 28;
+    memcpy(out, from, 28);
+    memset(from, 0, 28);
+    next++;
+}
+
 uint8_t ripple_hue = 230;
 uint8_t ripple_sat = 190;
 uint8_t clash_hue  = 133;
@@ -75,6 +107,10 @@ uint8_t clash_sat  = 255;
 
 void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
     if (data[0] == id_custom_save) {
+        return;
+    }
+    if (data[0] == id_custom_get_value && data[1] == id_custom_channel && data[2] == 3) {
+        release_counts(&data[3], &data[4]);
         return;
     }
     if (data[1] != id_custom_channel || data[2] < 1 || data[2] > 2) {

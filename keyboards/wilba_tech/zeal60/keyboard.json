@@ -22,7 +22,7 @@
         }
     },
     "rgb_matrix": {
-        "driver": "is31fl3731",
+        "driver": "custom",
         "animations": {
             "breathing": true,
             "cycle_left_right": true,
