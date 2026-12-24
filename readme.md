@@ -7,7 +7,22 @@ Zeal60
 nix build
 ```
 
+`nix run .#flash` builds it, waits for the bootloader and flashes the board.
+
 The firmware is `result/zeal60.hex`. `via-backup-2026-12-22.json` is the layout read off the board before the first flash.
+
+The keys are dark apart from the ripples. A held key keeps sending them. Holding A or ; lights the keys on that layer: cyan moves the cursor, pink is media, white is lights and mode switches. Ripples are red in game mode, and the Caps Word key is white while it is on. This all belongs to the desktop ripple effect.
+
+Two more effects follow it, both with the same layer and Caps Word lights. Each key press adds a live cell, and the board goes dark 20 seconds after the last one.
+
+- Creeps: three colors that eat each other. Pink eats cyan, cyan eats blue, blue eats pink. A creep with no prey beside it for 8 ticks starves, and one that just ate waits 3 ticks before attacking.
+- Conway: the original Game of Life rules in one color. The edges wrap, and a pressed key stays alive for 4 ticks.
+
+Hold A or ; and press Z for lights on/off, X for the next effect, C and V for dimmer and brighter.
+
+VIA's own Zeal60 definition is for the old lighting. Load `keyboards/wilba_tech/zeal60/via.json` in VIA's Design tab for the lighting controls.
+
+`nix run .#color-sync` copies the Caelestia colors to the board. `nixosModules.default` runs it at login and lets the logged-in user reach the board without sudo.
 
 VIA edits live on the board only; copy them into `keymap.c` to keep them. Flashing a build from a different day resets the board to `keymap.c`. Two builds from the same day do not.
 
