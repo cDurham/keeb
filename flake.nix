@@ -50,10 +50,14 @@
       '';
 
       checks.x86_64-linux.hot-paths = pkgs.runCommand "zeal60-hot-paths" { } ''
-        for scenario in idle type burst layer creeps conway suspend nack freeze; do
-          echo "== $scenario"
-          ${self.packages.x86_64-linux.rig}/bin/zeal60-rig ${self.packages.x86_64-linux.default}/zeal60.elf $scenario || echo "FAIL $scenario"
-        done | tee $out
+        for scenario in idle type burst chords layer creeps conway suspend nack freeze misfires; do
+          (${self.packages.x86_64-linux.rig}/bin/zeal60-rig ${self.packages.x86_64-linux.default}/zeal60.elf $scenario > $scenario.log ||
+            echo "FAIL $scenario" >> $scenario.log) &
+        done
+        wait
+        PYTHONDONTWRITEBYTECODE=1 ${pkgs.python3}/bin/python3 ${self}/bench/check_log.py < misfires.log > misfires-read.log ||
+          echo "FAIL misfire log" >> misfires-read.log
+        tail -n +1 *.log | tee $out
         ! grep -q FAIL $out
       '';
 
