@@ -41,11 +41,8 @@ uint16_t get_tapping_term(uint16_t keycode, keyrecord_t *record) {
 }
 
 uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_keycode) {
-    if (!is_flow_tap_key(keycode) || !is_flow_tap_key(prev_keycode)) {
+    if (is_shift_tap(keycode) || !is_flow_tap_key(keycode) || !is_flow_tap_key(prev_keycode)) {
         return 0;
-    }
-    if (is_shift_tap(keycode)) {
-        return prev_keycode == KC_SPC ? 0 : SHIFT_FLOW_TAP_TERM;
     }
     return FLOW_TAP_TERM;
 }
@@ -55,7 +52,7 @@ static bool is_clipboard_chord;
 bool get_chordal_hold(uint16_t keycode, keyrecord_t *record, uint16_t other_keycode, keyrecord_t *other_record) {
     bool is_ctrl       = keycode == LCTL_T(KC_F) || keycode == RCTL_T(KC_J);
     is_clipboard_chord = is_ctrl && (other_keycode == KC_X || other_keycode == KC_C || other_keycode == KC_V);
-    return is_clipboard_chord || (is_ctrl && other_keycode == KC_Z) || get_chordal_hold_default(record, other_record);
+    return is_clipboard_chord || (is_ctrl && (other_keycode == KC_Z || other_keycode == KC_W)) || get_chordal_hold_default(record, other_record);
 }
 
 bool get_hold_on_other_key_press(uint16_t keycode, keyrecord_t *record) {
