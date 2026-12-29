@@ -10,9 +10,16 @@ STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
 SCHEME = STATE / "caelestia/scheme.json"
 HIDRAW = Path("/sys/class/hidraw")
 COUNTS = STATE / "zeal60/key-counts.json"
+TIMING = STATE / "zeal60/timing"
 TABLES = ("layer 0", "layer 1", "held")
 ROWS, COLS = 5, 14
-CHUNKS = 15
+COUNT_BYTES = 420
+CHUNKS = 28
+HOLD_KEYS = ("caps", "a", "s", "d", "f", "j", "k", "l", ";", "left shift")
+SPREADS = ("tap length", "tap overlap with next key", "hold until next key")
+SINCE = ("tap after previous key", "hold after previous key")
+CORRECTED = ("tap then corrected", "hold then corrected")
+MISFIRES, MISFIRE_BYTES = 14, 6
 
 
 def find_board():
@@ -53,12 +60,74 @@ def read_chunk(fd, chunk):
     return None
 
 
+def decode_timing(data):
+    buckets = [list(data[i : i + 8]) for i in range(0, 256, 8)]
+    corrected = data[256:276]
+    size = MISFIRES * MISFIRE_BYTES
+    misfires = data[276 : 276 + size]
+    seen = data[276 + size]
+    timing = {"buckets are 32 ms": {}, "corrected": {}, "misfires": []}
+    names = [f"{spread}: {key}" for spread in SPREADS for key in HOLD_KEYS] + list(SINCE)
+    for name, row in zip(names, buckets):
+        if any(row):
+            timing["buckets are 32 ms"][name] = row
+    for i, count in enumerate(corrected):
+        if count:
+            timing["corrected"][f"{CORRECTED[i // 10]}: {HOLD_KEYS[i % 10]}"] = count
+    for i in range(0, size, MISFIRE_BYTES):
+        info, other, gap, held, since, retry = misfires[i : i + MISFIRE_BYTES]
+        if any(misfires[i : i + MISFIRE_BYTES]) and info & 15 < len(HOLD_KEYS):
+            timing["misfires"].append(
+                {
+                    "wanted": "tap" if info & 128 else "hold",
+                    "key": HOLD_KEYS[info & 15],
+                    "other": f"{other // COLS},{other % COLS}",
+                    "corrections": info >> 4 & 7,
+                    "gap ms": gap * 4,
+                    "held ms": held * 4,
+                    "since previous ms": since * 4,
+                    "retry ms": retry * 16,
+                }
+            )
+    timing["misfires dropped"] = max(0, seen - MISFIRES)
+    return timing
+
+
+def add_timing(day, new):
+    rows = day.setdefault("buckets are 32 ms", {})
+    for name, row in new["buckets are 32 ms"].items():
+        rows[name] = [a + b for a, b in zip(rows.get(name, [0] * 8), row)]
+    corrected = day.setdefault("corrected", {})
+    for name, count in new["corrected"].items():
+        corrected[name] = corrected.get(name, 0) + count
+    day.setdefault("misfires", []).extend(new["misfires"])
+    day["misfires dropped"] = day.get("misfires dropped", 0) + new["misfires dropped"]
+    return day
+
+
+def write_json(path, value):
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(value))
+    temp.replace(path)
+
+
+def collect_timing(data):
+    if not any(data):
+        return
+    path = TIMING / time.strftime("%Y-%m-%d.json")
+    day = json.loads(path.read_text()) if path.exists() else {}
+    write_json(path, add_timing(day, decode_timing(data)))
+
+
 def collect_counts(fd):
     first = read_chunk(fd, 0)
     if first is None:
         return
     rest = [read_chunk(fd, chunk) or bytes(28) for chunk in range(1, CHUNKS)]
-    values = struct.unpack("<210H", first + b"".join(rest))
+    data = first + b"".join(rest)
+    collect_timing(data[COUNT_BYTES:])
+    values = struct.unpack("<210H", data[:COUNT_BYTES])
     if COUNTS.exists():
         totals = json.loads(COUNTS.read_text())
     else:
@@ -68,10 +137,7 @@ def collect_counts(fd):
             table = totals[TABLES[i // (ROWS * COLS)]]
             key = f"{i // COLS % ROWS},{i % COLS}"
             table[key] = table.get(key, 0) + value
-    COUNTS.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    temp = COUNTS.with_suffix(".tmp")
-    temp.write_text(json.dumps(totals, indent=1))
-    temp.replace(COUNTS)
+    write_json(COUNTS, totals)
 
 
 def main():

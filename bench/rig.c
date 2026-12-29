@@ -331,6 +331,52 @@ static int try_chord(const chord_t *t) {
     printf("%s%s: want %s got %s\n", bad ? "FAIL " : "", t->name, t->want, got);
     return bad;
 }
+static void press_two(int r1, int c1, int gap, int r2, int c2) {
+    setk(r1, c1, 1);
+    run_ms(gap);
+    setk(r2, c2, 1);
+    run_ms(40);
+    setk(r2, c2, 0);
+    run_ms(20);
+    setk(r1, c1, 0);
+    run_ms(300);
+}
+static void type_two(int r1, int c1, int r2, int c2) {
+    tap(r1, c1, 60, 60);
+    tap(r2, c2, 60, 300);
+}
+static int read_log(const elf_firmware_t *fw) {
+    uint32_t clock = 0;
+    for (uint32_t i = 0; i < fw->symbolcount; i++)
+        if (!strcmp(fw->symbol[i]->symbol, "timer_count")) clock = fw->symbol[i]->addr & 0xffff;
+    if (!clock) return 1;
+    uint32_t hour = 3600000;
+    for (int i = 0, carry = 0; i < 4; i++) {
+        int sum              = avr->data[clock + i] + (hour >> 8 * i & 0xff) + carry;
+        avr->data[clock + i] = sum;
+        carry                = sum >> 8;
+    }
+    printf("log ");
+    for (int chunk = 0; chunk < 28; chunk++) {
+        uint8_t           ask[32] = {8, 0, 3, chunk};
+        struct avr_io_usb pkt     = {3, 32, ask};
+        int               from    = nreps, got = 0;
+        avr_ioctl(avr, AVR_IOCTL_USB_WRITE, &pkt);
+        run_ms(20);
+        for (int i = from; i < nreps; i++)
+            if (reps[i].ep == 2 && reps[i].b[3] == chunk) {
+                for (int j = 4; j < 32; j++)
+                    printf("%02x", reps[i].b[j]);
+                got = 1;
+            }
+        if (!got) {
+            printf("\nno answer for chunk %d\n", chunk);
+            return 1;
+        }
+    }
+    printf("\n");
+    return 0;
+}
 int main(int argc, char **argv) {
     if (argc < 3) {
         fprintf(stderr, "rig elf scenario [seed] [profile] [frame]\n");
@@ -475,6 +521,32 @@ int main(int argc, char **argv) {
         t0 = avr->cycle;
         for (size_t i = 0; i < sizeof(chords) / sizeof(*chords); i++)
             wrong += try_chord(&chords[i]);
+    } else if (!strcmp(sc, "misfires")) {
+        window(1);
+        t0 = avr->cycle;
+        press_two(2, 2, 60, 1, 3);
+        tap(2, 0, 50, 100);
+        tap(2, 0, 50, 300);
+        press_two(2, 2, 260, 1, 3);
+        run_ms(500);
+        press_two(2, 3, 220, 1, 9);
+        tap(2, 0, 50, 300);
+        type_two(2, 3, 1, 9);
+        run_ms(500);
+        type_two(2, 0, 1, 2);
+        tap(1, 13, 50, 300);
+        press_two(2, 0, 260, 1, 2);
+        run_ms(500);
+        press_two(2, 4, 60, 3, 5);
+        press_two(2, 4, 60, 3, 2);
+        type_two(2, 4, 3, 5);
+        run_ms(500);
+        type_two(2, 2, 1, 3);
+        tap(1, 13, 50, 300);
+        tap(1, 5, 50, 300);
+        type_two(2, 1, 2, 2);
+        tap(1, 4, 50, 500);
+        wrong = read_log(&fw);
     } else if (!strcmp(sc, "caps")) {
         window(1);
         t0 = avr->cycle;
