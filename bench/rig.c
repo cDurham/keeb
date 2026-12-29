@@ -63,6 +63,8 @@ static void matrix_update(void) {
         if (!(low >> c & 1) && col_until[c] > avr->cycle) low |= 1 << c;
     uint16_t diff = low ^ cols_low;
     cols_low      = low;
+    avr_ioport_external_t f5 = {.name = 'F', .mask = 1 << 5, .value = low & 1 ? 0 : 1 << 5};
+    avr_ioctl(avr, AVR_IOCTL_IOPORT_SET_EXTERNAL('F'), &f5);
     for (int c = 0; c < COLS; c++)
         if (diff >> c & 1) avr_raise_irq(col_irq[c], !(low >> c & 1));
 }
@@ -282,6 +284,53 @@ static void tap(int r, int c, double d, double g) {
     setk(r, c, 0);
     run_ms(g);
 }
+typedef struct {
+    int r, c, on, ms;
+} move_t;
+typedef struct {
+    const char *name, *want;
+    move_t      moves[8];
+} chord_t;
+static const chord_t chords[] = {
+    {"F+V nested", "01:19 ", {{2, 4, 1, 60}, {3, 5, 1, 40}, {3, 5, 0, 30}, {2, 4, 0, 0}}},
+    {"F+V, F up first", "01:19 ", {{2, 4, 1, 60}, {3, 5, 1, 30}, {2, 4, 0, 30}, {3, 5, 0, 0}}},
+    {"F+C, F up first", "01:06 ", {{2, 4, 1, 60}, {3, 4, 1, 30}, {2, 4, 0, 30}, {3, 4, 0, 0}}},
+    {"F+X, F up first", "01:1b ", {{2, 4, 1, 60}, {3, 3, 1, 30}, {2, 4, 0, 30}, {3, 3, 0, 0}}},
+    {"F+Z nested", "01:1d ", {{2, 4, 1, 60}, {3, 2, 1, 40}, {3, 2, 0, 30}, {2, 4, 0, 0}}},
+    {"fz rolled", "00:09 00:1d ", {{2, 4, 1, 60}, {3, 2, 1, 30}, {2, 4, 0, 30}, {3, 2, 0, 0}}},
+    {"fr nested", "00:09 00:15 ", {{2, 4, 1, 60}, {1, 4, 1, 40}, {1, 4, 0, 30}, {2, 4, 0, 0}}},
+    {"fv right after r", "00:15 00:09 00:19 ", {{1, 4, 1, 60}, {2, 4, 1, 60}, {1, 4, 0, 10}, {3, 5, 1, 30}, {2, 4, 0, 30}, {3, 5, 0, 0}}},
+    {"K+F+V", "21:19 ", {{2, 8, 1, 60}, {2, 4, 1, 50}, {3, 5, 1, 40}, {3, 5, 0, 20}, {2, 4, 0, 20}, {2, 8, 0, 0}}},
+    {"J+V nested", "10:19 ", {{2, 7, 1, 60}, {3, 5, 1, 40}, {3, 5, 0, 30}, {2, 7, 0, 0}}},
+    {"J+V, J up first", "10:19 ", {{2, 7, 1, 60}, {3, 5, 1, 30}, {2, 7, 0, 30}, {3, 5, 0, 0}}},
+    {"J+C, J up first", "10:06 ", {{2, 7, 1, 60}, {3, 4, 1, 30}, {2, 7, 0, 30}, {3, 4, 0, 0}}},
+    {"ju rolled", "00:0d 00:18 ", {{2, 7, 1, 60}, {1, 7, 1, 30}, {2, 7, 0, 30}, {1, 7, 0, 0}}},
+    {"ja rolled", "00:0d 00:04 ", {{2, 7, 1, 60}, {2, 1, 1, 30}, {2, 7, 0, 30}, {2, 1, 0, 0}}},
+    {"left shift tap", "00:29 ", {{3, 0, 1, 60}, {3, 0, 0, 0}}},
+    {"left shift + V", "01:19 ", {{3, 0, 1, 60}, {3, 5, 1, 40}, {3, 5, 0, 20}, {3, 0, 0, 0}}},
+    {"caps, then w before it is up", "00:2a 00:1a ", {{2, 0, 1, 60}, {1, 2, 1, 20}, {2, 0, 0, 40}, {1, 2, 0, 0}}},
+    {"caps tap", "00:2a ", {{2, 0, 1, 60}, {2, 0, 0, 0}}},
+    {"caps + W", "08:1a ", {{2, 0, 1, 60}, {1, 2, 1, 40}, {1, 2, 0, 20}, {2, 0, 0, 0}}},
+};
+static int try_chord(const chord_t *t) {
+    char    got[256] = "";
+    int     from = nreps, len = 0;
+    uint8_t down[6] = {0};
+    for (int i = 0; i < 8 && (t->moves[i].r || t->moves[i].c); i++) {
+        setk(t->moves[i].r, t->moves[i].c, t->moves[i].on);
+        run_ms(t->moves[i].ms);
+    }
+    run_ms(600);
+    for (int i = from; i < nreps; i++) {
+        if (reps[i].len != 8) continue;
+        for (int j = 2; j < 8; j++)
+            if (reps[i].b[j] && !memchr(down, reps[i].b[j], 6) && len < 240) len += sprintf(got + len, "%02x:%02x ", reps[i].b[0], reps[i].b[j]);
+        memcpy(down, reps[i].b + 2, 6);
+    }
+    int bad = strcmp(got, t->want) != 0;
+    printf("%s%s: want %s got %s\n", bad ? "FAIL " : "", t->name, t->want, got);
+    return bad;
+}
 int main(int argc, char **argv) {
     if (argc < 3) {
         fprintf(stderr, "rig elf scenario [seed] [profile] [frame]\n");
@@ -327,7 +376,7 @@ int main(int argc, char **argv) {
     printf("usb addr=%d conf=%d\n", a, b);
     run_ms(1500);
     uint64_t lat[4096];
-    int      nlat = 0, miss = 0;
+    int      nlat = 0, miss = 0, wrong = 0;
     uint64_t tb = twi_bytes, t0;
     if (!strcmp(sc, "idle")) {
         window(1);
@@ -421,6 +470,11 @@ int main(int argc, char **argv) {
         }
         fclose(logf_);
         argc = 5;
+    } else if (!strcmp(sc, "chords")) {
+        window(1);
+        t0 = avr->cycle;
+        for (size_t i = 0; i < sizeof(chords) / sizeof(*chords); i++)
+            wrong += try_chord(&chords[i]);
     } else if (!strcmp(sc, "caps")) {
         window(1);
         t0 = avr->cycle;
@@ -513,10 +567,10 @@ int main(int argc, char **argv) {
         fclose(f);
     }
     if (argc > 5) frame_dump(argv[5]);
-    int slow = nlat && lat[nlat - 1] > 9 * MS, stall = strcmp(sc, "suspend") && ngaps && gaps[ngaps - 1] > 3 * MS;
+    int slow = nlat && lat[nlat - 1] > 9 * MS, stall = strcmp(sc, "suspend") && strcmp(sc, "chords") && ngaps && gaps[ngaps - 1] > 3 * MS;
     if (miss) printf("FAIL missed key presses\n");
     if (slow) printf("FAIL a key press took over 9 ms\n");
     if (stall) printf("FAIL keys went unread for over 3 ms\n");
     if (lit_at_sleep || sleep_bad) printf("FAIL lights still on or sending at sleep\n");
-    return miss || slow || stall || lit_at_sleep || sleep_bad;
+    return wrong || miss || slow || stall || lit_at_sleep || sleep_bad;
 }

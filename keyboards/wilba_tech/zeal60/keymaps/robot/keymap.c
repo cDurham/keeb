@@ -4,8 +4,8 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [0] = LAYOUT_60_ansi_split_bs_rshift(
         KC_GRV,  KC_1,        KC_2,         KC_3,         KC_4,         KC_5, KC_6, KC_7,         KC_8,         KC_9,         KC_0,           KC_MINS, KC_EQL,  KC_BSLS, KC_DEL,
         KC_TAB,  KC_Q,        KC_W,         KC_E,         KC_R,         KC_T, KC_Y, KC_U,         KC_I,         KC_O,         KC_P,           KC_LBRC, KC_RBRC, KC_BSPC,
-        LGUI_T(KC_ESC), LT(1, KC_A), LALT_T(KC_S), LSFT_T(KC_D), LCTL_T(KC_F), KC_G, KC_H, RCTL_T(KC_J), RSFT_T(KC_K), RALT_T(KC_L), LT(1, KC_SCLN), KC_QUOT, KC_ENT,
-        SC_LSPO, KC_Z,        KC_X,         KC_C,         KC_V,         KC_B, KC_N, KC_M,         KC_COMM,      KC_DOT,       KC_SLSH,        SC_RSPC, CW_TOGG,
+        LGUI_T(KC_BSPC), LT(1, KC_A), LALT_T(KC_S), LSFT_T(KC_D), LCTL_T(KC_F), KC_G, KC_H, RCTL_T(KC_J), RSFT_T(KC_K), RALT_T(KC_L), LT(1, KC_SCLN), KC_QUOT, KC_ENT,
+        LCTL_T(KC_ESC), KC_Z,        KC_X,         KC_C,         KC_V,         KC_B, KC_N, KC_M,         KC_COMM,      KC_DOT,       KC_SLSH,        SC_RSPC, CW_TOGG,
         KC_LCTL, KC_LGUI,     KC_LALT,      KC_SPC,       KC_LEFT,      KC_DOWN, KC_UP, KC_RGHT
     ),
     [1] = LAYOUT_60_ansi_split_bs_rshift(
@@ -28,7 +28,7 @@ const char chordal_hold_layout[MATRIX_ROWS][MATRIX_COLS] PROGMEM = LAYOUT_60_ans
         'L', 'L', 'L', 'L', 'L', 'L', 'R', 'R', 'R', 'R', 'R', 'R', 'R', 'R', 'R',
         'L', 'L', 'L', 'L', 'L', 'L', 'R', 'R', 'R', 'R', 'R', 'R', 'R', 'R',
         '*', '*', 'L', 'L', 'L', 'L', 'R', 'R', 'R', 'R', '*', 'R', 'R',
-        'L', 'L', 'L', 'L', 'L', 'L', 'R', 'R', 'R', 'R', 'R', 'R', 'R',
+        '*', 'L', 'L', 'L', 'L', 'L', 'R', 'R', 'R', 'R', 'R', 'R', 'R',
         '*', '*', '*', '*', '*', '*', '*', '*'
 );
 
@@ -48,6 +48,18 @@ uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_
         return prev_keycode == KC_SPC ? 0 : SHIFT_FLOW_TAP_TERM;
     }
     return FLOW_TAP_TERM;
+}
+
+static bool is_clipboard_chord;
+
+bool get_chordal_hold(uint16_t keycode, keyrecord_t *record, uint16_t other_keycode, keyrecord_t *other_record) {
+    bool is_ctrl       = keycode == LCTL_T(KC_F) || keycode == RCTL_T(KC_J);
+    is_clipboard_chord = is_ctrl && (other_keycode == KC_X || other_keycode == KC_C || other_keycode == KC_V);
+    return is_clipboard_chord || (is_ctrl && other_keycode == KC_Z) || get_chordal_hold_default(record, other_record);
+}
+
+bool get_hold_on_other_key_press(uint16_t keycode, keyrecord_t *record) {
+    return is_clipboard_chord;
 }
 
 void housekeeping_task_user(void) {

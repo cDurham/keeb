@@ -50,7 +50,7 @@
       '';
 
       checks.x86_64-linux.hot-paths = pkgs.runCommand "zeal60-hot-paths" { } ''
-        for scenario in idle type burst layer creeps conway suspend nack freeze; do
+        for scenario in idle type burst chords layer creeps conway suspend nack freeze; do
           echo "== $scenario"
           ${self.packages.x86_64-linux.rig}/bin/zeal60-rig ${self.packages.x86_64-linux.default}/zeal60.elf $scenario || echo "FAIL $scenario"
         done | tee $out
